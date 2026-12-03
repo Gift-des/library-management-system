@@ -47,7 +47,11 @@ def normalize_pagination(
     page: Any = None,
     limit: Any = None,
 ) -> tuple[int, int, int]:
-    """Validate contract pagination values and return page, limit, offset."""
+    """Validate the contract's page and limit values.
+
+    Missing values default to page 1 and limit 20. The returned tuple is
+    ``(page, limit, offset)`` for use by a list feature.
+    """
 
     try:
         page_value = int(page if page is not None else 1)
@@ -64,7 +68,11 @@ def normalize_pagination(
 
 
 def parse_sort(sort: str | None, allowed_fields: Iterable[str]) -> str | None:
-    """Parse contract sort syntax, for example '-title', against an allowlist."""
+    """Validate a sort expression against feature-approved fields.
+
+    A leading ``-`` means descending order. Returns the validated expression,
+    or ``None`` when no sort was requested. Invalid fields raise APIError.
+    """
 
     if not sort:
         return None
@@ -77,37 +85,43 @@ def parse_sort(sort: str | None, allowed_fields: Iterable[str]) -> str | None:
 
 
 def page_meta(page: int, limit: int, total: int) -> dict[str, int]:
+    """Build the standard pagination metadata object for list responses."""
     return {"page": page, "limit": limit, "total": total}
 
 
 def register_error_handlers(app: Flask) -> None:
-    """Install shared OpenAPI-compatible JSON error responses."""
+    """Attach shared JSON handlers for gateway, routing, and server errors."""
 
     @app.errorhandler(APIError)
     def handle_api_error(error: APIError):
+        """Return an APIError's code, message, and declared HTTP status."""
         return jsonify(code=error.code, message=error.message), error.status
 
     @app.errorhandler(404)
     def handle_not_found(_error):
+        """Return the shared NOT_FOUND response for an unknown route."""
         return jsonify(code="NOT_FOUND", message=f"Route {request.path} was not found"), 404
 
     @app.errorhandler(405)
     def handle_method_not_allowed(_error):
+        """Return the shared METHOD_NOT_ALLOWED response for a known route."""
         return jsonify(code="METHOD_NOT_ALLOWED", message="Method is not allowed for this route"), 405
 
     @app.errorhandler(400)
     def handle_bad_request(error):
+        """Convert Flask's malformed-request error into the shared error shape."""
         message = getattr(error, "description", "The request is invalid")
         return jsonify(code="BAD_REQUEST", message=str(message)), 400
 
     @app.errorhandler(500)
     def handle_internal_error(_error):
+        """Log an unhandled server exception and hide its details from clients."""
         app.logger.exception("Unhandled internal API error")
         return jsonify(code="INTERNAL_ERROR", message="An unexpected server error occurred"), 500
 
 
 def get_openapi_contract(spec_path: str | Path) -> Mapping[str, Any]:
-    """Load and minimally validate the canonical OpenAPI document."""
+    """Load the canonical OpenAPI YAML and check its basic document structure."""
 
     path = Path(spec_path)
     if not path.is_file():
@@ -224,7 +238,12 @@ CONTRACT_OPERATION_FEATURES = {
 
 
 def register_feature_provider(operation_id: str, provider: Callable[..., Any]) -> None:
-    """Register the implementation for one canonical OpenAPI operationId."""
+    """Register a feature implementation under its OpenAPI operationId.
+
+    Feature modules call this during application setup. The provider receives
+    the gateway's normalized payload dictionary and returns a result, or a
+    ``(result, status_code)`` pair when it needs to override the route default.
+    """
 
     if not callable(provider):
         raise TypeError(f"Provider for {operation_id} must be callable")
@@ -232,7 +251,10 @@ def register_feature_provider(operation_id: str, provider: Callable[..., Any]) -
 
 
 def invoke_feature(operation_id: str, payload: Mapping[str, Any]) -> Any:
-    """Dispatch an HTTP operation to its owning feature interface."""
+    """Call the provider registered for an operation with its request payload.
+
+    Raises APIError with HTTP 503 when no feature has registered that operation.
+    """
 
     provider = FEATURE_OPERATION_PROVIDERS.get(operation_id)
     if provider is None:

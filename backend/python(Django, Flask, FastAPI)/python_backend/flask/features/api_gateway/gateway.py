@@ -23,6 +23,7 @@ gateway_blueprint = Blueprint("api_gateway", __name__)
 
 
 def _json_body(required_fields: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Read a JSON object and reject a non-object body or missing required fields."""
     body = request.get_json(silent=True)
     if body is None:
         body = {}
@@ -35,6 +36,7 @@ def _json_body(required_fields: tuple[str, ...] = ()) -> dict[str, Any]:
 
 
 def _pagination() -> dict[str, int]:
+    """Read page and limit query values and return page, limit, and row offset."""
     page, limit, offset = normalize_pagination(
         request.args.get("page"),
         request.args.get("limit"),
@@ -43,12 +45,14 @@ def _pagination() -> dict[str, int]:
 
 
 def _query_payload() -> dict[str, Any]:
+    """Copy query-string values into a feature payload and add pagination values."""
     payload = dict(request.args)
     payload["_pagination"] = _pagination()
     return payload
 
 
 def _require_auth(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Require a bearer token and attach its validated identity when available."""
     payload = payload or {}
     authorization = request.headers.get("Authorization", "")
     if not authorization.startswith("Bearer ") or not authorization[7:].strip():
@@ -64,6 +68,7 @@ def _require_auth(payload: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def _dispatch(operation_id: str, payload: dict[str, Any], status: int = 200):
+    """Call the registered feature provider and convert its result to a Flask response."""
     result = invoke_feature(operation_id, payload)
     if isinstance(result, tuple) and len(result) == 2:
         body, result_status = result
@@ -80,6 +85,7 @@ def _dispatch(operation_id: str, payload: dict[str, Any], status: int = 200):
 
 @gateway_blueprint.get("/health")
 def checkHealth():
+    """Return API and database health; this public endpoint does not require a token."""
     database_health = current_app.extensions.get("database_health")
     database_status = (
         database_health().get("status", "disconnected")
@@ -97,6 +103,7 @@ def checkHealth():
 
 @gateway_blueprint.post("/auth/login")
 def login():
+    """Validate login credentials and pass them to the authentication feature."""
     return _dispatch("login", _json_body(("email", "password")), 200)
 
 
@@ -104,36 +111,42 @@ def login():
 
 @gateway_blueprint.get("/books")
 def listBooks():
+    """List or search books using query filters and pagination; requires authentication."""
     payload = _require_auth(_query_payload())
     return _dispatch("listBooks", payload, 200)
 
 
 @gateway_blueprint.post("/books")
 def createBook():
+    """Validate a new book's required title and delegate creation; requires authentication."""
     payload = _require_auth(_json_body(("title",)))
     return _dispatch("createBook", payload, 201)
 
 
 @gateway_blueprint.get("/books/<int:bookId>")
 def getBook(bookId):
+    """Fetch one book by its integer ID; requires authentication."""
     payload = _require_auth({"bookId": bookId})
     return _dispatch("getBook", payload, 200)
 
 
 @gateway_blueprint.put("/books/<int:bookId>")
 def replaceBook(bookId):
+    """Replace a book using its ID and a complete book body; requires authentication."""
     payload = _require_auth({"bookId": bookId, **_json_body(("title",))})
     return _dispatch("replaceBook", payload, 200)
 
 
 @gateway_blueprint.patch("/books/<int:bookId>")
 def updateBook(bookId):
+    """Apply a partial book update using its ID and supplied fields; requires authentication."""
     payload = _require_auth({"bookId": bookId, **_json_body()})
     return _dispatch("updateBook", payload, 200)
 
 
 @gateway_blueprint.delete("/books/<int:bookId>")
 def deleteBook(bookId):
+    """Delete a book by ID and return the contract's empty 204 response."""
     payload = _require_auth({"bookId": bookId})
     return _dispatch("deleteBook", payload, 204)
 
@@ -142,29 +155,34 @@ def deleteBook(bookId):
 
 @gateway_blueprint.get("/members")
 def listMembers():
+    """List members with pagination; requires authentication and feature authorization."""
     payload = _require_auth(_query_payload())
     return _dispatch("listMembers", payload, 200)
 
 
 @gateway_blueprint.post("/members")
 def registerMember():
+    """Register a member from the required profile fields without bearer authentication."""
     return _dispatch("registerMember", _json_body(("name", "email", "memberType")), 201)
 
 
 @gateway_blueprint.get("/members/<int:memberId>")
 def getMember(memberId):
+    """Fetch a member by ID; requires authentication and ownership authorization."""
     payload = _require_auth({"memberId": memberId})
     return _dispatch("getMember", payload, 200)
 
 
 @gateway_blueprint.patch("/members/<int:memberId>")
 def updateMember(memberId):
+    """Update supplied member fields by ID; requires authentication."""
     payload = _require_auth({"memberId": memberId, **_json_body()})
     return _dispatch("updateMember", payload, 200)
 
 
 @gateway_blueprint.post("/members/<int:memberId>/deactivate")
 def deactivateMember(memberId):
+    """Request member deactivation by ID; requires authentication."""
     payload = _require_auth({"memberId": memberId})
     return _dispatch("deactivateMember", payload, 200)
 
@@ -173,30 +191,35 @@ def deactivateMember(memberId):
 
 @gateway_blueprint.get("/loans")
 def listLoans():
+    """List loans with query filters and pagination; requires authentication."""
     payload = _require_auth(_query_payload())
     return _dispatch("listLoans", payload, 200)
 
 
 @gateway_blueprint.post("/loans")
 def borrowBook():
+    """Request a loan for the supplied book and member IDs; requires authentication."""
     payload = _require_auth(_json_body(("bookId", "memberId")))
     return _dispatch("borrowBook", payload, 201)
 
 
 @gateway_blueprint.get("/loans/<int:loanId>")
 def getLoan(loanId):
+    """Fetch one loan by ID; requires authentication."""
     payload = _require_auth({"loanId": loanId})
     return _dispatch("getLoan", payload, 200)
 
 
 @gateway_blueprint.post("/loans/<int:loanId>/return")
 def returnLoan(loanId):
+    """Request return of the specified loan; requires authentication."""
     payload = _require_auth({"loanId": loanId, **_json_body()})
     return _dispatch("returnLoan", payload, 200)
 
 
 @gateway_blueprint.post("/loans/<int:loanId>/renew")
 def renewLoan(loanId):
+    """Request renewal of the specified loan; requires authentication."""
     payload = _require_auth({"loanId": loanId})
     return _dispatch("renewLoan", payload, 200)
 
@@ -205,24 +228,28 @@ def renewLoan(loanId):
 
 @gateway_blueprint.get("/reservations")
 def listReservations():
+    """List reservations with query filters and pagination; requires authentication."""
     payload = _require_auth(_query_payload())
     return _dispatch("listReservations", payload, 200)
 
 
 @gateway_blueprint.post("/reservations")
 def createReservation():
+    """Reserve a book for a member using the supplied IDs; requires authentication."""
     payload = _require_auth(_json_body(("bookId", "memberId")))
     return _dispatch("createReservation", payload, 201)
 
 
 @gateway_blueprint.get("/reservations/<int:reservationId>")
 def getReservation(reservationId):
+    """Fetch one reservation by ID; requires authentication."""
     payload = _require_auth({"reservationId": reservationId})
     return _dispatch("getReservation", payload, 200)
 
 
 @gateway_blueprint.delete("/reservations/<int:reservationId>")
 def cancelReservation(reservationId):
+    """Cancel a reservation by ID and return an empty 204 response."""
     payload = _require_auth({"reservationId": reservationId})
     return _dispatch("cancelReservation", payload, 204)
 
@@ -231,24 +258,28 @@ def cancelReservation(reservationId):
 
 @gateway_blueprint.get("/fines")
 def listFines():
+    """List fines with query filters and pagination; requires authentication."""
     payload = _require_auth(_query_payload())
     return _dispatch("listFines", payload, 200)
 
 
 @gateway_blueprint.get("/fines/<int:fineId>")
 def getFine(fineId):
+    """Fetch one fine by ID; requires authentication."""
     payload = _require_auth({"fineId": fineId})
     return _dispatch("getFine", payload, 200)
 
 
 @gateway_blueprint.post("/fines/calculate")
 def calculateFine():
+    """Ask the core-library feature to calculate a fine for a loan."""
     payload = _require_auth(_json_body(("loanId",)))
     return _dispatch("calculateFine", payload, 200)
 
 
 @gateway_blueprint.post("/fines/<int:fineId>/pay")
 def payFine(fineId):
+    """Request payment of a fine using its ID and phone number; requires authentication."""
     payload = _require_auth({"fineId": fineId, **_json_body(("phone",))})
     return _dispatch("payFine", payload, 200)
 
@@ -257,17 +288,20 @@ def payFine(fineId):
 
 @gateway_blueprint.get("/categories")
 def listCategories():
+    """List categories with pagination and optional query filters."""
     return _dispatch("listCategories", _query_payload(), 200)
 
 
 @gateway_blueprint.post("/categories")
 def createCategory():
+    """Create a category from its required name; requires authentication."""
     payload = _require_auth(_json_body(("name",)))
     return _dispatch("createCategory", payload, 201)
 
 
 @gateway_blueprint.get("/categories/<int:categoryId>")
 def getCategory(categoryId):
+    """Fetch one category by ID."""
     return _dispatch("getCategory", {"categoryId": categoryId}, 200)
 
 
@@ -275,17 +309,20 @@ def getCategory(categoryId):
 
 @gateway_blueprint.get("/authors")
 def listAuthors():
+    """List authors with pagination and optional query filters."""
     return _dispatch("listAuthors", _query_payload(), 200)
 
 
 @gateway_blueprint.post("/authors")
 def createAuthor():
+    """Create an author from the required name; requires authentication."""
     payload = _require_auth(_json_body(("name",)))
     return _dispatch("createAuthor", payload, 201)
 
 
 @gateway_blueprint.get("/authors/<int:authorId>")
 def getAuthor(authorId):
+    """Fetch one author by ID."""
     return _dispatch("getAuthor", {"authorId": authorId}, 200)
 
 
@@ -293,24 +330,28 @@ def getAuthor(authorId):
 
 @gateway_blueprint.get("/notifications")
 def listNotifications():
+    """List notifications with query filters and pagination; requires authentication."""
     payload = _require_auth(_query_payload())
     return _dispatch("listNotifications", payload, 200)
 
 
 @gateway_blueprint.post("/notifications")
 def sendNotification():
+    """Queue a notification using its member, channel, subject, and body; requires authentication."""
     payload = _require_auth(_json_body(("memberId", "channel", "subject", "body")))
     return _dispatch("sendNotification", payload, 201)
 
 
 @gateway_blueprint.post("/notifications/email")
 def sendEmailNotification():
+    """Queue an email notification for a member; requires authentication."""
     payload = _require_auth(_json_body(("memberId", "subject", "body")))
     return _dispatch("sendEmailNotification", payload, 202)
 
 
 @gateway_blueprint.post("/notifications/sms")
 def sendSmsNotification():
+    """Queue an SMS notification for a member; requires authentication."""
     payload = _require_auth(_json_body(("memberId", "message")))
     return _dispatch("sendSmsNotification", payload, 202)
 
@@ -319,12 +360,14 @@ def sendSmsNotification():
 
 @gateway_blueprint.get("/external/isbn/<isbn>")
 def lookupBookByIsbn(isbn):
+    """Look up metadata for the path ISBN through the external-integrations feature."""
     payload = _require_auth({"isbn": isbn})
     return _dispatch("lookupBookByIsbn", payload, 200)
 
 
 @gateway_blueprint.get("/external/students/verify")
 def verifyStudentEnrollment():
+    """Verify the required regNo query value through the student-registry feature."""
     reg_no = request.args.get("regNo")
     if not reg_no:
         raise APIError("BAD_REQUEST", "Missing required query parameter: regNo", 400)
@@ -335,6 +378,7 @@ def verifyStudentEnrollment():
 
 @gateway_blueprint.post("/payments/mpesa/initiate")
 def initiateMpesaPayment():
+    """Start an M-Pesa request using fineId and phone; requires authentication."""
     payload = _require_auth(_json_body(("fineId", "phone")))
     return _dispatch("initiateMpesaPayment", payload, 202)
 
@@ -343,12 +387,14 @@ def initiateMpesaPayment():
 
 @gateway_blueprint.get("/ai/recommendations/<int:memberId>")
 def getBookRecommendations(memberId):
+    """Request book recommendations for the path member ID; requires authentication."""
     payload = _require_auth({"memberId": memberId})
     return _dispatch("getBookRecommendations", payload, 200)
 
 
 @gateway_blueprint.get("/ai/search")
 def searchBooks():
+    """Search books using the required natural-language q value; requires authentication."""
     q = request.args.get("q")
     if not q:
         raise APIError("BAD_REQUEST", "Missing required query parameter: q", 400)
@@ -358,6 +404,7 @@ def searchBooks():
 
 @gateway_blueprint.get("/ai/forecast/demand")
 def forecastBookDemand():
+    """Request a demand forecast and validate supported category and horizon values."""
     payload = _require_auth(dict(request.args))
     horizon = payload.get("horizonDays")
     if horizon is not None:
@@ -379,17 +426,20 @@ def forecastBookDemand():
 
 @gateway_blueprint.post("/ai/categorize")
 def suggestBookCategories():
+    """Request category suggestions for supplied book details; requires authentication."""
     payload = _require_auth(_json_body(("title",)))
     return _dispatch("suggestBookCategories", payload, 200)
 
 
 @gateway_blueprint.post("/ai/chat")
 def chatWithLibraryAssistant():
+    """Send a member question to the library assistant feature; requires authentication."""
     payload = _require_auth(_json_body(("message",)))
     return _dispatch("chatWithLibraryAssistant", payload, 200)
 
 
 def initialize_gateway(app) -> dict:
+    """Attach gateway routes and error handlers, then register their /v1 aliases."""
     """Register explicit gateway routes and the shared error handlers."""
 
     register_error_handlers(app)
