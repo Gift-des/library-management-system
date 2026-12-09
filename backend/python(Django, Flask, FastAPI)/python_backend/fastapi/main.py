@@ -1,3 +1,4 @@
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -6,7 +7,12 @@ from features.database.connection import (
     create_tables,
     check_database_connection,
 )
-from features.api_gateway import books_router
+
+from features.api_gateway import (
+    books_router,
+    members_router,
+    loans_router,
+)
 
 
 @asynccontextmanager
@@ -21,7 +27,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
 app.include_router(books_router, prefix="/v1")
+app.include_router(members_router, prefix="/v1")
+app.include_router(loans_router, prefix="/v1")
 
 
 @app.get("/v1/health", tags=["System"])

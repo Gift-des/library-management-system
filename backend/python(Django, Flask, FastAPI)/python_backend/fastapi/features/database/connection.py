@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import (
     AsyncSession,
 )
 
-from .models import Base, Book
+from .models import Base, Book,Member,Loan
 
 
 DATABASE_URL = os.getenv(

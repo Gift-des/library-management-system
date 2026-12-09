@@ -39,6 +39,7 @@ MEMBERS_EXPOSES = {
 MEMBERS_REQUIRES = {}
 
 # LOANS
+
 LOANS_EXPOSES = {
     "get_loans": ["member_id", "status", "page", "limit", "db"],
     "create_loan": ["loan_data", "db"],
@@ -51,8 +52,6 @@ LOANS_EXPOSES = {
 LOANS_REQUIRES = {
     "Books": [
         "get_book_by_id(book_id, db)",
-        "decrease_available_copies(book_id, quantity, db)",
-        "increase_available_copies(book_id, quantity, db)",
     ],
     "Members": [
         "get_member_by_id(member_id, db)",
@@ -67,7 +66,6 @@ LOANS_REQUIRES = {
         "check_book_reserved_by_another_member(book_id, member_id, db)",
     ],
 }
-
 # RESERVATIONS
 RESERVATIONS_EXPOSES = {
     "get_reservations": ["page", "limit", "db"],
