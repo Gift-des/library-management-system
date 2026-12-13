@@ -16,9 +16,14 @@ from features.api_gateway.schemas.books import (
     BookResponse,
     BookList,
 )
+from fastapi import Depends
+from features.api_gateway.dependencies import get_current_user
 
-
-router = APIRouter(prefix="/books", tags=["Books"])
+router = APIRouter(
+    prefix="/books",
+    tags=["Books"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("", response_model=BookList)

@@ -16,9 +16,14 @@ from features.api_gateway.schemas.loans import (
     LoanResponse,
     LoanList,
 )
+from fastapi import Depends
+from features.api_gateway.dependencies import get_current_user
 
-
-router = APIRouter(prefix="/loans", tags=["Loans"])
+router = APIRouter(
+    prefix="/loans",
+    tags=["Loans"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def handle_loan_error(result):

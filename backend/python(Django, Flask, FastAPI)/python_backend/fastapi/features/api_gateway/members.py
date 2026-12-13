@@ -1,5 +1,10 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from features.api_gateway.dependencies import (
+    get_current_user,
+    require_roles,
+)
 
 from features.core_library import (
     get_members,
@@ -25,7 +30,11 @@ router = APIRouter(prefix="/members", tags=["Members"])
     response_model=MemberList,
     operation_id="listMembers",
 )
-async def list_members(page: int = 1, limit: int = 20):
+async def list_members(
+    page: int = 1,
+    limit: int = 20,
+    current_user: dict = Depends(require_roles("librarian")),
+):
     if page < 1 or limit < 1:
         raise HTTPException(
             status_code=400,
@@ -42,10 +51,10 @@ async def list_members(page: int = 1, limit: int = 20):
     operation_id="registerMember",
 )
 async def create_member(member_data: MemberInput):
-    data = member_data.model_dump(
-        exclude={"password"},
-        by_alias=False,
-    )
+    data = member_data.model_dump(by_alias=False)
+
+    if data.get("password") is not None:
+        data["password"] = data["password"].get_secret_value()
 
     try:
         return await register_member(data)
@@ -58,7 +67,19 @@ async def create_member(member_data: MemberInput):
     response_model=MemberResponse,
     operation_id="getMember",
 )
-async def retrieve_member(memberId: int):
+async def retrieve_member(
+    memberId: int,
+    current_user: dict = Depends(get_current_user),
+):
+    if (
+        current_user["memberId"] != memberId
+        and current_user["role"] != "librarian"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You can only access your own member record",
+        )
+
     member = await get_member(memberId)
 
     if member is None:
@@ -72,7 +93,20 @@ async def retrieve_member(memberId: int):
     response_model=MemberResponse,
     operation_id="updateMember",
 )
-async def edit_member(memberId: int, member_data: MemberPatch):
+async def edit_member(
+    memberId: int,
+    member_data: MemberPatch,
+    current_user: dict = Depends(get_current_user),
+):
+    if (
+        current_user["memberId"] != memberId
+        and current_user["role"] != "librarian"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You can only update your own member record",
+        )
+
     member = await update_member(
         memberId,
         member_data.model_dump(exclude_unset=True),
@@ -89,7 +123,10 @@ async def edit_member(memberId: int, member_data: MemberPatch):
     response_model=MemberResponse,
     operation_id="deactivateMember",
 )
-async def deactivate_member_endpoint(memberId: int):
+async def deactivate_member_endpoint(
+    memberId: int,
+    current_user: dict = Depends(require_roles("librarian")),
+):
     member = await deactivate_member(memberId)
 
     if member is None:

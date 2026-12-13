@@ -1,5 +1,11 @@
 
-from features.mock_data.repository import members, generate_id
+from features.mock_data.repository import (
+    members,
+    generate_id,
+    password_credentials,
+    member_roles,
+)
+from features.auth.security import hash_password
 
 
 def _check_duplicate_member(
@@ -43,8 +49,10 @@ async def register_member(member_data: dict):
         email=member_data["email"],
     )
 
+    member_id = generate_id("member")
+
     member = {
-        "id": generate_id("member"),
+        "id": member_id,
         "reg_no": member_data["reg_no"],
         "full_name": member_data["full_name"],
         "email": str(member_data["email"]),
@@ -53,7 +61,14 @@ async def register_member(member_data: dict):
         "is_active": True,
     }
 
-    members[member["id"]] = member
+    password = member_data.get("password")
+
+    if password:
+        password_credentials[member_id] = hash_password(password)
+
+    member_roles[member_id] = "member"
+
+    members[member_id] = member
     return member
 
 
@@ -63,6 +78,14 @@ async def get_member(member_id: int):
 
 async def get_member_by_id(member_id: int):
     return members.get(member_id)
+
+
+async def get_member_by_email(email: str):
+    for member in members.values():
+        if member["email"].lower() == email.lower():
+            return member
+
+    return None
 
 
 async def update_member(member_id: int, member_data: dict):

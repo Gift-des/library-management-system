@@ -5,11 +5,17 @@
 books: dict[int, dict] = {}
 members: dict[int, dict] = {}
 loans: dict[int, dict] = {}
+payments: dict[int, dict] = {}
+notifications: dict[int, dict] = {}
+
+password_credentials: dict[int, str] = {}
+member_roles: dict[int, str] = {}
 
 _next_ids = {
     "book": 1,
     "member": 1,
     "loan": 1,
+    "payment": 1,
 }
 
 
@@ -28,7 +34,9 @@ def reset_repository() -> None:
     books.clear()
     members.clear()
     loans.clear()
+    payments.clear()
+    password_credentials.clear()
+    member_roles.clear()
 
-    _next_ids["book"] = 1
-    _next_ids["member"] = 1
-    _next_ids["loan"] = 1
+    for record_type in _next_ids:
+        _next_ids[record_type] = 1
