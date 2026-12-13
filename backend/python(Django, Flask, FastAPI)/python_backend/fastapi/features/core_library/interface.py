@@ -49,7 +49,6 @@ LOANS_EXPOSES = {
     "renew_loan": ["loan_id"],
     "get_loan_by_id": ["loan_id"],
 }
-
 LOANS_REQUIRES = {
     "Books": [
         "get_book_by_id(book_id)",
@@ -61,12 +60,12 @@ LOANS_REQUIRES = {
         "check_member_active(member_id)",
     ],
     "Fines": [
-        "check_unpaid_fines(member_id)",
-        "get_fine_by_loan_id(loan_id)",
-        "create_overdue_fine(loan_id, member_id, amount)",
+        "check_unpaid_fines(member_id, db)",
+        "get_fine_by_loan_id(loan_id, db)",
+        "create_overdue_fine(loan_id, member_id, amount, db)",
     ],
     "Reservations": [
-        "check_book_reserved_by_another_member(book_id, member_id)",
+        "check_book_reserved_by_another_member(book_id, member_id, db)",
     ],
 }
 

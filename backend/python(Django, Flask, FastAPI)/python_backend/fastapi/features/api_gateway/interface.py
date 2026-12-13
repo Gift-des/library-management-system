@@ -102,8 +102,17 @@ API_GATEWAY_REQUIRES = {
         "get_loan",
         "return_loan",
         "renew_loan",
+        "get_reservations",
+        "create_reservation",
+        "get_reservation",
+        "cancel_reservation",
     ],
-"Storage": [
-    "temporary in-memory mock storage",
-],
+    "Database": [
+        "get_db",
+        "check_database_connection",
+        "create_tables",
+    ],
+    "Storage": [
+        "temporary in-memory mock storage",
+    ],
 }
