@@ -78,6 +78,7 @@ async def update_member(member_id: int, member_data: dict):
     }
 
     _check_duplicate_member(
+        reg_no=updates.get("reg_no"),
         email=str(updates["email"]) if "email" in updates else None,
         exclude_id=member_id,
     )
